@@ -1,0 +1,9 @@
+version: 2
+models:
+  - name: mart_risk_analysis_daily
+    description: Daily underwriting analysis volume, risk mix and latency (Power BI / Tableau ready).
+    columns:
+      - name: analysis_date
+        tests: [unique, not_null]
+      - name: analyses
+        tests: [not_null]

@@ -1,0 +1,9 @@
+version: 2
+sources:
+  - name: app
+    schema: public
+    description: Operational tables written by the FastAPI backend.
+    tables:
+      - name: users
+      - name: analysis_records
+      - name: audit_logs

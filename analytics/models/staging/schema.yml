@@ -1,0 +1,27 @@
+version: 2
+models:
+  - name: stg_users
+    columns:
+      - name: user_id
+        tests: [unique, not_null]
+      - name: email
+        tests: [unique, not_null]
+  - name: stg_analysis_records
+    columns:
+      - name: analysis_id
+        tests: [unique, not_null]
+      - name: user_id
+        tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_users'), field: user_id}}
+      - name: risk_level
+        tests:
+          - accepted_values: {arguments: {values: [low, moderate, high, critical]}}
+      - name: overall_risk_score
+        tests: [not_null]
+  - name: stg_audit_logs
+    columns:
+      - name: audit_id
+        tests: [unique, not_null]
+      - name: action
+        tests: [not_null]
