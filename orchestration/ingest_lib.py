@@ -77,3 +77,37 @@ def ingest_pdf(path: str, conn, *, embeddings, persist_dir: str, collection: str
     if status != "ok":
         raise RuntimeError(f"ingest failed for {p.name}: {err}")
     return {"file": p.name, "chunks": len(chunks), "duration_s": duration}
+
+
+# ── Entry points for the DAG tasks (settings come from the environment) ────────
+
+def connect():
+    import os
+    import psycopg2
+    return psycopg2.connect(host=os.getenv("PGHOST", "localhost"), port=os.getenv("PGPORT", "5432"),
+                            user=os.getenv("PGUSER", "postgres"), password=os.environ["PGPASSWORD"],
+                            dbname=os.getenv("PGDATABASE", "underwriting"))
+
+
+def detect_new(inbox: str) -> list[str]:
+    with connect() as conn:
+        found = find_new_pdfs(inbox, conn)
+    if found:
+        # The app only loads the guidelines into an EMPTY collection, so make sure they are
+        # there before adding anything. Done here (one task) to avoid a race between ingests.
+        from app.services.vector_service import build_vector_db
+        build_vector_db()
+    return found
+
+
+def ingest_one(path: str) -> dict:
+    import re
+    from app.config import get_settings
+    from app.services.vector_service import get_embeddings
+    st = get_settings()
+    # Same collection naming as vector_service.build_vector_db, so the app reads what we write.
+    slug = re.sub(r"[^a-zA-Z0-9]+", "-", st.EMBEDDING_MODEL).strip("-")
+    collection = f"{st.CHROMA_COLLECTION_NAME}_{slug}_{st.CHUNK_SIZE}_{st.CHUNK_OVERLAP}"[:100]
+    with connect() as conn:
+        return ingest_pdf(path, conn, embeddings=get_embeddings(), persist_dir=st.CHROMA_PERSIST_DIR,
+                          collection=collection, chunk_size=st.CHUNK_SIZE, chunk_overlap=st.CHUNK_OVERLAP)
