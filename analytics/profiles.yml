@@ -1,0 +1,16 @@
+# Credentials come from env vars; nothing secret is stored here.
+underwriting:
+  target: "{{ env_var('DBT_TARGET', 'local') }}"
+  outputs:
+    local: &pg
+      type: postgres
+      host: "{{ env_var('PGHOST', 'localhost') }}"
+      port: "{{ env_var('PGPORT', '5432') | as_number }}"
+      user: "{{ env_var('PGUSER', 'postgres') }}"
+      password: "{{ env_var('PGPASSWORD') }}"
+      dbname: "{{ env_var('PGDATABASE', 'underwriting') }}"
+      schema: analytics
+      threads: 4
+    rds:
+      <<: *pg
+      sslmode: require

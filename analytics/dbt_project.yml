@@ -1,0 +1,9 @@
+name: underwriting_analytics
+version: "1.0.0"
+config-version: 2
+profile: underwriting
+model-paths: ["models"]
+models:
+  underwriting_analytics:
+    staging: {+materialized: view, +schema: staging}
+    marts: {+materialized: table, +schema: marts}

@@ -129,6 +129,18 @@ All settings are managed via environment variables (`.env` file). See `.env.exam
 
 ---
 
+## 🔁 Orchestration & Analytics
+
+- **Airflow** (`orchestration/`): an hourly `ingest_documents` DAG picks up new PDFs, chunks and embeds them into the app's ChromaDB collection, and logs each file to `ingestion_log`. Re-runs do not duplicate chunks, and an edited file replaces its old ones.
+- **dbt** (`analytics/`): staging views and a daily `mart_risk_analysis_daily` table over the app's Postgres tables, with 16 data tests.
+
+```bash
+export PGPASSWORD=...   # plus PGHOST / PGUSER / PGDATABASE if not local
+dbt build --profiles-dir analytics --project-dir analytics
+```
+
+Setup for running the DAG is in [orchestration/README.md](orchestration/README.md). The demo rows from `analytics/scripts/seed_demo_data.py` are synthetic.
+
 ## 🧪 Testing & Evaluation
 
 ```bash

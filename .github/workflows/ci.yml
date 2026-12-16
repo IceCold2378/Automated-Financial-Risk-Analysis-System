@@ -99,6 +99,84 @@ jobs:
         OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       run: pytest tests/ -m eval -v -s
 
+  dbt-build:
+    name: dbt build (Postgres)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci_only_password
+          POSTGRES_DB: underwriting
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPASSWORD: ci_only_password
+      DATABASE_URL: "postgresql+asyncpg://postgres:ci_only_password@localhost:5432/underwriting"
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+        cache: "pip"
+    - name: Create the app schema and synthetic rows
+      run: |
+        pip install -r backend/requirements.txt psycopg2-binary
+        (cd backend && alembic upgrade head)
+        python analytics/scripts/seed_demo_data.py
+    - name: dbt build
+      run: |
+        python -m venv /tmp/dbt
+        /tmp/dbt/bin/pip install dbt-core==1.12.8 dbt-postgres==1.11.0
+        /tmp/dbt/bin/dbt build --profiles-dir analytics --project-dir analytics
+
+  airflow-dag:
+    name: Airflow DAG run (empty inbox)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci_only_password
+          POSTGRES_DB: underwriting
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      AIRFLOW_VERSION: "3.4.1"
+      AIRFLOW_HOME: /tmp/airflow
+      AIRFLOW__CORE__DAGS_FOLDER: ${{ github.workspace }}/orchestration/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      PYTHONPATH: ${{ github.workspace }}/backend:${{ github.workspace }}/orchestration
+      PGPASSWORD: ci_only_password
+      INGEST_INBOX: /tmp/inbox
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+    - name: Install Airflow
+      run: |
+        pip install "apache-airflow==${AIRFLOW_VERSION}" psycopg2-binary \
+          --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-3.11.txt"
+    - name: Run the DAG once
+      shell: bash  # enables pipefail
+      run: |
+        mkdir -p "$INGEST_INBOX"
+        airflow db migrate
+        airflow dags test ingest_documents 2>&1 | tee dag.log
+        grep -q "state=success" dag.log
+
   frontend-build:
     name: Frontend React Build ⚛️
     runs-on: ubuntu-latest

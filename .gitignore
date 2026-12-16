@@ -44,3 +44,11 @@ backend/data/risk/
 .tmp/
 .claude/
 .claude-memory/
+
+.pg_local_pw
+
+.venv-data/
+analytics/target/
+analytics/logs/
+analytics/dbt_packages/
+analytics/.user.yml
