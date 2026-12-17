@@ -119,6 +119,8 @@ All endpoints are prefixed with `/api/v1`.
 | `GET` | `/stream/task/{id}`| ✅ | **SSE** Live trace agent execution stream |
 | `POST` | `/analysis/task` | ✅ | Upload & analyze document |
 | `GET` | `/analysis/history`| ✅ | Paginated analysis history |
+| `GET` | `/analysis/s3/documents` | ✅ | List PDFs/DOCX/TXT in the S3 bucket (read-only; needs `S3_BUCKET`) |
+| `POST` | `/analysis/s3` | ✅ | Analyze a document already in S3: body `{"key": "inbox/file.pdf"}` |
 | `GET` | `/admin/metrics` | 👑 | System metrics & vector logs |
 
 ---
@@ -126,6 +128,8 @@ All endpoints are prefixed with `/api/v1`.
 ## ⚙️ Configuration
 
 All settings are managed via environment variables (`.env` file). See `.env.example` for all options.
+
+**S3 document source (optional).** Set `S3_BUCKET` (and optionally `S3_PREFIX`, default `inbox/`, and `S3_REGION`, default `us-east-2`) to let the API list and analyze documents stored in S3. It is off while `S3_BUCKET` is empty (the routes return 503). Access is read-only (`ListBucket`, `GetObject`), keys must sit under the prefix, and size and file type are checked before analysis. Credentials come from the standard AWS chain (the instance role on EC2, or `AWS_PROFILE` locally); none are stored in the app.
 
 ---
 

@@ -100,6 +100,22 @@ class AnalysisHistoryItem(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class S3Document(BaseModel):
+    """A document stored in the configured S3 bucket."""
+    key: str
+    size_bytes: int
+    last_modified: datetime
+
+
+class S3DocumentList(BaseModel):
+    items: list[S3Document]
+
+
+class S3AnalyzeRequest(BaseModel):
+    """Analyze a document that is already in S3."""
+    key: str = Field(..., min_length=1, max_length=1024, description="Object key from the S3 document list")
+
+
 class AnalysisHistoryResponse(BaseModel):
     """Paginated analysis history."""
     items: list[AnalysisHistoryItem]

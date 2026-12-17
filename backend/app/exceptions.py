@@ -78,6 +78,21 @@ class ResourceNotFoundError(AppException):
         )
 
 
+class S3NotConfiguredError(AppException):
+    """Raised when the S3 document source is used but no bucket is configured."""
+    def __init__(self):
+        super().__init__(
+            message="S3 document source is not configured.",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+
+class S3AccessError(AppException):
+    """Raised when S3 cannot be reached or access is denied."""
+    def __init__(self, message: str = "Could not read from S3."):
+        super().__init__(message=message, status_code=status.HTTP_502_BAD_GATEWAY)
+
+
 # ── Global Exception Handlers ─────────────────────────────────────
 
 async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:
