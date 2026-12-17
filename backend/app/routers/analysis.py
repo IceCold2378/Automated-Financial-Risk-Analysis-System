@@ -6,6 +6,7 @@ import logging
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, UploadFile, File, Query, Request
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy import select, func, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,10 +20,14 @@ from app.models.schemas import (
     AnalysisResult,
     DashboardMetrics,
     RiskLevel,
+    S3AnalyzeRequest,
+    S3Document,
+    S3DocumentList,
 )
 from app.services.document_service import extract_text
 from app.services.ai_service import analyze_document
 from app.services.auth_service import log_audit
+from app.services import s3_service
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -57,11 +62,16 @@ async def create_analysis(
     Upload and analyze a loan application document.
     Returns a structured risk analysis with scores, flags, and recommendations.
     """
-    # 1. Read file
     contents = await file.read()
     filename = file.filename or "unknown"
+    return await _analyze_and_save(request, current_user, db, filename, contents)
 
-    logger.info("User %s uploading file: %s (%d bytes)", current_user.email, filename, len(contents))
+
+async def _analyze_and_save(
+    request: Request, current_user: User, db: AsyncSession, filename: str, contents: bytes,
+) -> AnalysisResponse:
+    """Extract, analyze and persist one document. Shared by the upload and S3 routes."""
+    logger.info("User %s analyzing file: %s (%d bytes)", current_user.email, filename, len(contents))
 
     # 2. Extract text
     application_text = extract_text(filename, contents)
@@ -110,6 +120,25 @@ async def create_analysis(
         analysis=result,
         created_at=record.created_at,
     )
+
+
+@router.get("/s3/documents", response_model=S3DocumentList)
+async def list_s3_documents(current_user: User = Depends(get_current_user)):
+    """List loan documents in the configured S3 bucket (read-only)."""
+    docs = await run_in_threadpool(s3_service.list_documents)
+    return S3DocumentList(items=[S3Document(**d) for d in docs])
+
+
+@router.post("/s3", response_model=AnalysisResponse, status_code=201)
+async def create_analysis_from_s3(
+    request: Request,
+    body: S3AnalyzeRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Analyze a document that is already stored in S3. Same result as an upload."""
+    filename, contents = await run_in_threadpool(s3_service.read_document, body.key)
+    return await _analyze_and_save(request, current_user, db, filename, contents)
 
 
 @router.post("/task", status_code=202)

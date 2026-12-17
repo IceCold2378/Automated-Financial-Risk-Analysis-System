@@ -92,6 +92,12 @@ class Settings(BaseSettings):
     MAX_FILE_SIZE_MB: int = 25
     ALLOWED_EXTENSIONS: list[str] = ["pdf", "docx", "txt"]
 
+    # --- S3 document source (read-only; empty bucket = feature off) ---
+    S3_BUCKET: str = ""
+    S3_PREFIX: str = "inbox/"
+    S3_REGION: str = "us-east-2"
+    S3_LIST_LIMIT: int = 200
+
     # --- Rate Limiting & Caching ---
     RATE_LIMIT_PER_MINUTE: int = 30
     REDIS_URL: str = "redis://localhost:6379/0"
